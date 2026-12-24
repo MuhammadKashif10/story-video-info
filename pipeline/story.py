@@ -102,7 +102,7 @@ def eleven(method, path, body=None):
 
 def make_voice(sb, jobdir):
     adir = gapi.ensure_folder("audio", jobdir)
-    model = sb.get("model_id", "eleven_multilingual_v2")
+    model = sb.get("model_id", "eleven_v4")
     out, chars, scenes = {}, 0, sb["scenes"]
     for i, s in enumerate(scenes):
         body = {"text": s["narration"].strip(), "model_id": model}

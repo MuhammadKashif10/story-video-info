@@ -2,7 +2,7 @@
   "job": "lantern-demo",
   "title": "Amina and the Lantern",
   "voice_id": "REPLACE_WITH_VOICE_ID",
-  "model_id": "eleven_multilingual_v2",
+  "model_id": "eleven_v4",
   "aspect": "16:9",
   "characters": {
     "amina": {"type": "person", "height": 1.25, "color": "#d8483f", "outfit": "dress", "hair": "#2b1d16", "hair_style": "long", "skin": "#c98f68"},
