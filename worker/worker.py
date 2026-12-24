@@ -1,6 +1,6 @@
 """Runs on the Colab GPU, detached from the kernel. Renders scene by scene, saves
 each finished scene to Drive, joins the video, then deletes its own runtime."""
-import hashlib, json, os, subprocess, sys, threading, time, traceback
+import hashlib, json, os, random, subprocess, sys, threading, time, traceback
 from pathlib import Path
 
 W = Path(os.environ.get("JOB_DIR", "/content/job"))
@@ -90,13 +90,16 @@ def srt(offsets):
     ts = lambda t: "%02d:%02d:%02d,%03d" % (t // 3600, t % 3600 // 60, t % 60, round(t % 1 * 1000) % 1000)
     out = []
     for s in SB["scenes"]:
-        al = VOICE[s["id"]].get("alignment")
+      for ln in VOICE[s["id"]]["lines"]:
+        al = ln.get("alignment")
         if not al:
             continue
         ch, a, b = al["characters"], al["character_start_times_seconds"], al["character_end_times_seconds"]
-        words, cur = [], None
+        words, cur, tag = [], None, False
         for c, x, y in zip(ch, a, b):
-            if c.isspace():
+            if c in "[]" or tag:             # emotion tags such as [angry] are not spoken
+                tag = c != "]"
+            elif c.isspace():
                 cur = None
             elif cur is None:
                 cur = [c, x, y]
@@ -108,10 +111,46 @@ def srt(offsets):
         for i, w in enumerate(words):
             line.append(w)
             if sum(len(q[0]) + 1 for q in line) > 38 or w[0][-1] in ".!?؟۔।" or i == len(words) - 1:
-                o = offsets[s["id"]]
+                o = offsets[s["id"]] + ln["start"]
                 out.append(f"{len(out) + 1}\n{ts(o + line[0][1])} --> {ts(o + line[-1][2])}\n{' '.join(q[0] for q in line)}\n")
                 line = []
     return "\n".join(out)
+
+
+def mix_audio(s, dur, wav):
+    """Speech in full, with quiet generated river, rain, wind and thunder underneath."""
+    lines, wx = VOICE[s["id"]]["lines"], s.get("weather", "clear")
+    cmd, flt, names = ["ffmpeg", "-y", "-v", "error"], [], []
+
+    def add(args, chain):
+        k = len(names)
+        cmd.extend(args)
+        flt.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,{chain}[a{k}]")
+        names.append(f"[a{k}]")
+
+    for ln in lines:
+        add(["-i", ln["path"]], f"adelay={int((LEAD + ln['start']) * 1000)}:all=1")
+    noise = lambda color, seed: ["-f", "lavfi", "-t", f"{dur:.3f}", "-i", f"anoisesrc=color={color}:seed={seed}:amplitude=0.5"]
+    if s["setting"] in ("river", "shore"):
+        add(noise("pink", 1), "highpass=f=250,lowpass=f=1100,volume=%s,tremolo=f=0.3:d=0.4" % (.16 if wx == "storm" else .07))
+    if wx != "clear":
+        add(noise("white", 2), "highpass=f=1500,lowpass=f=7000,volume=%s" % (.045 if wx == "storm" else .025))
+    if wx == "storm":
+        add(noise("brown", 3), "lowpass=f=420,volume=.5,tremolo=f=0.15:d=0.7")
+        for i, t in enumerate(flashes(s["id"], dur)):
+            add(["-f", "lavfi", "-t", "2.6", "-i", f"anoisesrc=color=brown:seed={9 + i}:amplitude=0.9"],
+                f"lowpass=f=170,volume=2.2,afade=t=in:d=0.05,afade=t=out:st=0.4:d=2.2,adelay={int((t + .35) * 1000)}:all=1")
+    mix = "".join(names) + f"amix=inputs={len(names)}:normalize=0,apad,atrim=end_sample={round(dur * 48000)},alimiter=limit=0.95[out]"
+    run(*cmd, "-filter_complex", ";".join(flt + [mix]), "-map", "[out]", "-ac", "2", wav)
+
+
+def flashes(sid, dur):
+    """Lightning times. render_scene.py uses the same rule, so light and thunder agree."""
+    r, t, out = random.Random("flash" + sid), .9, []
+    while t < dur - .4:
+        out.append(round(t, 2))
+        t += r.uniform(2.6, 4.6)
+    return out
 
 
 def main():
@@ -122,16 +161,21 @@ def main():
     code = hashlib.sha256(Path("worker/render_scene.py").read_bytes()).hexdigest()
     fps, plan, rendered, spent = C["fps"] or 24, [], 0, 0.0
     for i, s in enumerate(SB["scenes"]):
-        mp3 = W / f"{s['id']}.mp3"
-        gapi.download(VOICE[s["id"]]["file_id"], mp3)
-        dur = float(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3))
+        dur = 0.0
+        for j, ln in enumerate(VOICE[s["id"]]["lines"]):
+            ln["path"] = str(W / f"{s['id']}-{j}.mp3")
+            gapi.download(ln["file_id"], ln["path"])
+            ln["start"] = dur + ln["pause"]
+            dur = ln["start"] + float(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", ln["path"]))
+            ln["end"] = dur
+        speech = [[ln["who"], round(LEAD + ln["start"], 2), round(LEAD + ln["end"], 2)] for ln in VOICE[s["id"]]["lines"]]
         n = round((LEAD + dur + TAIL) * fps)      # the picture length follows the real audio length
-        look = [s, SB.get("characters"), w, h, fps, n, C["samples"], STILLS, code]
+        look = [s, speech, SB.get("characters"), w, h, fps, n, C["samples"], STILLS, code]
         key = hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()[:12]
-        plan.append((s, mp3, n, f"{s['id']}-{C['quality']}-{key}." + ("jpg" if STILLS else "mp4")))
+        plan.append((s, speech, n, f"{s['id']}-{C['quality']}-{key}." + ("jpg" if STILLS else "mp4")))
     total = sum(1 if STILLS else p[2] for p in plan)
     done = 0
-    for i, (s, mp3, n, name) in enumerate(plan):
+    for i, (s, speech, n, name) in enumerate(plan):
         local = W / name
         old = gapi.find(name, clips)
         if old:
@@ -141,7 +185,7 @@ def main():
             status(step=f"rendering {s['id']}", scenes_done=i, eta_minutes=left and round(left))
             t0, fdir = time.time(), W / ("f_" + s["id"])
             run(PY, "worker/render_scene.py", json.dumps({"scene": s["id"], "w": w, "h": h, "fps": fps, "frames": n,
-                "samples": C["samples"], "out": str(fdir), "still": STILLS, "lead": LEAD, "tail": TAIL,
+                "samples": C["samples"], "out": str(fdir), "still": STILLS, "speech": speech,
                 "need_gpu": not os.environ.get("ALLOW_CPU")}))
             k = 1 if STILLS else n
             spent, rendered = spent + time.time() - t0, rendered + k
@@ -171,10 +215,9 @@ def main():
         f = gapi.upload("sheet.jpg", f"{C['job']}-stills.jpg", JOBDIR, "image/jpeg")
         return {"preview_sheet": f.get("webViewLink", f["id"]), "preview_sheet_id": f["id"]}
     offsets, t, wavs = {}, 0.0, []
-    for s, mp3, n, name in plan:       # pad each narration to exactly its picture length
+    for s, speech, n, name in plan:       # voices and ambience, exactly as long as the picture
         wav = W / f"{s['id']}.wav"
-        run("ffmpeg", "-y", "-v", "error", "-i", mp3, "-af", f"aresample=48000,adelay={int(LEAD * 1000)}:all=1,apad,atrim=end_sample={round(n / fps * 48000)}",
-            "-ac", "2", wav)
+        mix_audio(s, n / fps, wav)
         offsets[s["id"]] = t + LEAD
         t += n / fps
         wavs.append(wav)

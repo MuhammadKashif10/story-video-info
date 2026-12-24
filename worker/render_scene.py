@@ -9,7 +9,11 @@ A = json.loads(sys.argv[1])
 SB = json.load(open("storyboard.json"))
 S = next(s for s in SB["scenes"] if s["id"] == A["scene"])
 TIME, SETTING = S.get("time", "day"), S["setting"]
-rnd = random.Random(S["id"] + SB["job"])
+WX, STORM = S.get("weather", "clear"), S.get("weather") == "storm"
+# Scenery depends on the place, not the scene, so it stays put from cut to cut and part to part.
+WORLD = str(SB.get("series", SB["job"])) + S.get("place", SETTING)
+rnd = random.Random(WORLD)
+RIVER_W, WATER = 2.3, (-.3 if S.get("weather") == "storm" else -.62)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene, _mats = bpy.context.scene, {}
 
@@ -95,8 +99,20 @@ def height(x, y):
     """Flat stage near the origin, rolling hills further out."""
     if SETTING == "room":
         return 0
+    bank = 1
+    if SETTING == "river":
+        bank = max(0, min(1, (abs(x - bend(y)) - RIVER_W) / .7))
+        bank = bank * bank * (3 - 2 * bank)
+    return -1.5 * (1 - bank) + bank * land(x, y)
+
+
+def bend(y):
+    return 0 if y < 7 else 2.2 * math.sin((y - 7) * .13)
+
+
+def land(x, y):
     d = max(0, math.hypot(x, y) - 11) / 18
-    amp = {"desert": 3.2, "snow": 4, "shore": 1.2, "meadow": 3, "forest": 2.2, "village": 2.4}[SETTING]
+    amp = {"desert": 3.2, "snow": 4, "shore": 1.2, "meadow": 3, "forest": 2.2, "village": 2.4, "river": 2.2}[SETTING]
     h = min(1, d) ** 1.5 * amp * (1 + noise.noise(Vector((x * .06, y * .06, 3.1))) * 1.1)
     if SETTING == "shore" and y > 5:
         h -= (y - 5) * .28 + min(1, d) * 2
@@ -238,6 +254,81 @@ def boat(g):
     cone(mat("#f3ead8"), 1.0, .02, 1.9, (.02, 0, 1.95), g, 3, False).scale = (.8, .04, 1)
 
 
+def stone(m, size, at, g, r):
+    o = box(m, size, at, g, .05)
+    o.rotation_euler = (r.uniform(-.04, .04), r.uniform(-.04, .04), r.uniform(-.05, .05))
+
+
+def wood_bridge(g, p):
+    """Built from the right bank. progress 0-1. broken leaves stubs and floating planks."""
+    r, m = random.Random("wood"), [mat("#b98a55"), mat("#a87843"), mat("#c79a63")]
+    n, prog = 24, p.get("progress", 1)
+    for i in range(n):
+        u = (i + .5) / n
+        x = 3.2 - 6.4 * u
+        if u > prog:
+            continue
+        if p.get("broken") and .3 < u < .72:
+            if i % 2:
+                o = box(m[i % 3], (.22, 1.15, .06), (x + r.uniform(-.3, .3), r.uniform(-1.6, .9), WATER + .05), g)
+                o.rotation_euler = (r.uniform(-.2, .2), r.uniform(-.3, .3), r.uniform(0, 3))
+            continue
+        o = box(m[i % 3], (.25, 1.2, .06), (x, r.uniform(-.04, .04), DECK - .03), g)
+        o.rotation_euler = (r.uniform(-.03, .03), r.uniform(-.04, .04), r.uniform(-.05, .05))
+        if i % 4 == 1:
+            for y in (-.55, .55):
+                cone(m[1], .055, .05, 2.6, (x, y, DECK - .55), g, 10)
+                box(m[2], (1.1, .05, .06), (x, y, DECK + .68), g).rotation_euler.y = r.uniform(-.08, .08)
+
+
+def stone_bridge(g, p):
+    """Built from the left bank. progress 0-1. filled closes the gap with loose planks."""
+    r, m = random.Random("stone"), [mat("#9b9a94", .95), mat("#87877f", .95), mat("#adaba2", .95)]
+    n, prog = 13, p.get("progress", 1)
+    for i in range(n):
+        u, x = (i + .5) / n, -3.2 + 6.4 * (i + .5) / n
+        if u > prog:
+            continue
+        for k in range(3):
+            stone(m[(i + k) % 3], (.5, .44, .26), (x, (k - 1) * .45, DECK - .13), g, r)
+        for y in (-.62, .62):
+            stone(m[(i * 2) % 3], (.46, .2, .36), (x, y, DECK + .14), g, r)
+        if i % 4 == 0:
+            for z in range(5):
+                stone(m[(i + z) % 3], (.72, 1.25, .38), (x, 0, DECK - .45 - z * .38), g, r)
+    if p.get("filled"):
+        w, x = [mat("#b98a55"), mat("#a87843"), mat("#c79a63")], -3.2 + 6.4 * prog
+        for k in range(4):
+            o = box(w[k % 3], (3.3 - x + .3, .24, .07), ((x + 3.3) / 2, (k - 1.5) * .28, DECK + .01), g)
+            o.rotation_euler = (0, r.uniform(-.015, .015), r.uniform(-.03, .03))
+
+
+def stone_pile(g):
+    r, m = random.Random("pile"), [mat("#9b9a94", .95), mat("#87877f", .95), mat("#adaba2", .95)]
+    for i, (x, y, z) in enumerate([(-.5, 0, 0), (0, .1, 0), (.5, 0, 0), (-.25, .4, 0), (.25, .45, 0), (-.25, .1, 1), (.25, .15, 1), (0, .15, 2)]):
+        stone(m[i % 3], (.46, .4, .26), (x, y, .13 + z * .27), g, r)
+
+
+def plank_pile(g):
+    r, m = random.Random("plank"), [mat("#b98a55"), mat("#a87843"), mat("#c79a63")]
+    for i in range(9):
+        o = box(m[i % 3], (1.7, .2, .07), (r.uniform(-.1, .1), (i % 3 - 1) * .23, .05 + i // 3 * .08), g)
+        o.rotation_euler.z = r.uniform(-.09, .09)
+
+
+DECK = .22
+
+
+def deck(x, y):
+    """Walking height on a finished stretch of bridge, or None."""
+    for p in S.get("props", []):
+        if p["type"] in ("wood_bridge", "stone_bridge") and abs(y - p["at"][1]) < .75 and abs(x - p["at"][0]) < 3.3:
+            u = (3.2 - x + p["at"][0]) / 6.4 if p["type"] == "wood_bridge" else (x - p["at"][0] + 3.2) / 6.4
+            if p.get("filled") or u <= p.get("progress", 1) and not (p.get("broken") and .3 < u < .72):
+                return DECK + .02
+    return None
+
+
 def cloud(g):
     g.location.z = 9
     for _ in range(6):
@@ -253,7 +344,9 @@ def light(parent, at, power, color, radius):
 
 
 def add_prop(p):
+    global rnd
     x, y = p["at"]
+    rnd = random.Random(f"{WORLD}{p['type']}{x:.2f},{y:.2f}")
     g = empty((x, y, height(x, y)))
     if p["type"] == "glb":
         before = set(bpy.data.objects)
@@ -261,6 +354,9 @@ def add_prop(p):
         for o in set(bpy.data.objects) - before:
             if o.parent is None:
                 o.parent = g
+    elif p["type"] in ("wood_bridge", "stone_bridge"):
+        g.location.z = 0
+        globals()[p["type"]](g, p)
     else:
         globals()[p["type"]](g)
     g.scale = [p.get("scale", 1)] * 3
@@ -297,8 +393,24 @@ class Person:
             cone(mat(c["hat"]), .23, .17, .24, (0, 0, .53), self.head, 32, True, .03)
         self.eyes = [ball(mat("#1b1512", .15), .032, (s * .085, -.245, .25), self.head, (1, .6, 1.25), 16) for s in (-1, 1)]
         self.mouth = ball(mat("#7a2f2a"), .04, (0, -.262, .125), self.head, (1, .4, .3), 16)
+        self.brows = [box(hair, (.1, .03, .022), (s * .087, -.262, .315), self.head, .008) for s in (-1, 1)]
+        if c.get("moustache"):
+            for s in (-1, 1):
+                ball(hair, .045, (s * .038, -.262, .158), self.head, (1.1, .45, .4), 14).rotation_euler.y = s * .25
+        if c.get("turban"):
+            tb = mat(c["turban"], .9)
+            for i in range(3):
+                ball(tb, .27 - i * .035, (0, .02, .37 + i * .055), self.head, (1.08, 1.08, .36), 32).rotation_euler = (.12, .14 * (-1) ** i, 0)
+        self.item = None
 
-    def pose(self, act, t, seed, talking):
+    def carry(self, what):
+        self.item = empty((0, -.36, .82), self.body)
+        if what == "stone":
+            box(mat("#9b9a94", .95), (.36, .28, .24), (0, 0, 0), self.item, .05)
+        else:
+            box(mat("#b98a55"), (1.3, .18, .06), (0, 0, 0), self.item)
+
+    def pose(self, act, t, seed, talking, mood="neutral"):
         amp, f = {"walk": (.55, 1.7), "run": (.95, 2.7)}.get(act, (0, 1))
         sw = math.sin(t * f * 6.283)
         self.body.location.z = abs(math.cos(t * f * 6.283)) * .05 * (amp > 0) + math.sin(t * 1.9 + seed) * .006
@@ -316,11 +428,43 @@ class Person:
             self.body.location.z = max(0, math.sin(t * 6.283 * .9)) * .45
             for i, s in enumerate((1, -1)):
                 self.arms[i].rotation_euler = (0, s * (1.2 + self.body.location.z * 2), 0)
+        elif act == "angry":            # leaning in, one arm jabbing
+            self.body.rotation_euler.x = .1 + math.sin(t * 5) * .02
+            self.arms[0].rotation_euler = (-1.35 + math.sin(t * 7) * .28, .1, 0)
+            self.arms[1].rotation_euler = (.25, -.45, 0)
+            self.head.rotation_euler = (.06, 0, math.sin(t * 6) * .07)
+        elif act == "cheer":
+            self.body.location.z = abs(math.sin(t * 5)) * .12
+            for i, s in enumerate((1, -1)):
+                self.arms[i].rotation_euler = (0, s * (2.55 + math.sin(t * 10) * .2), 0)
+        elif act == "build":            # hammering
+            self.body.rotation_euler.x = .28
+            self.arms[0].rotation_euler = (-1.1 - max(0, math.sin(t * 8)) * 1.1, .1, 0)
+            self.arms[1].rotation_euler = (-.9, -.1, 0)
+        elif act == "reach":
+            self.body.location.z, self.body.rotation_euler.x = -.3, .75
+            self.legs[0].rotation_euler.x, self.legs[1].rotation_euler.x = -1.2, .5
+            self.arms[0].rotation_euler = (-1.5 + math.sin(t * 4) * .08, .05, 0)
+            self.arms[1].rotation_euler = (-1.2, -.2, 0)
+        elif act == "hang":             # hands hold the deck edge, legs kick
+            self.body.location.z = -1.42 + math.sin(t * 3) * .03
+            for i, s in enumerate((1, -1)):
+                self.arms[i].rotation_euler = (0, s * 3.0, 0)
+                self.legs[i].rotation_euler.x = math.sin(t * 5 + i * 2) * .45
         elif act == "sit":
             self.body.location.z = -.42
             for l in self.legs:
                 l.rotation_euler.x = -1.45
-        blink = .1 if (t + seed) % 3.7 < .13 else 1
+        if self.item:
+            for a in self.arms:
+                a.rotation_euler = (-1.0, 0, 0)
+        tilt, lift = {"angry": (.5, -.012), "sad": (-.4, .012), "scared": (-.45, .035), "happy": (-.12, .02)}.get(mood, (0, 0))
+        for i, s in enumerate((-1, 1)):
+            self.brows[i].rotation_euler.y = -s * tilt
+            self.brows[i].location.z = .315 + lift
+        if mood == "scared":
+            self.body.rotation_euler.y = math.sin(t * 31) * .012
+        blink = .1 if (t + seed) % 3.7 < .13 else (1.25 if mood == "scared" else .72 if mood == "angry" else 1)
         for e in self.eyes:
             e.scale.z = 1.25 * blink
         self.mouth.scale.z = .3 + (abs(math.sin(t * 11)) * abs(math.sin(t * 3.7 + 1)) * 1.1 if talking else 0)
@@ -346,7 +490,7 @@ class Animal:
             cone(dark, .07, .01, .2, (s * .11, .02, .24), self.head, 14)
         self.eyes = [ball(mat("#1b1512", .15), .028, (s * .075, -.165, .11), self.head, seg=14) for s in (-1, 1)]
 
-    def pose(self, act, t, seed, talking):
+    def pose(self, act, t, seed, talking, mood="neutral"):
         amp, f = {"walk": (.5, 1.9), "run": (.9, 3)}.get(act, (0, 1))
         sw = math.sin(t * f * 6.283)
         for i, s in enumerate((1, -1, -1, 1)):
@@ -363,8 +507,15 @@ class Animal:
 def build_world():
     top, low, sun_c, sun_e, el, bg = {
         "day": ("#4d9be0", "#d4ebf7", "#fff1d8", 3.6, 48, .75),
-        "sunset": ("#5b5c9e", "#ffb27a", "#ffa45c", 3.4, 14, .7),
+        "sunset": ("#5b5c9e", "#ffc08e", "#ffc08a", 3.0, 20, 1.05),
         "night": ("#0a1230", "#35508c", "#a9c0ff", 1.7, 42, .9)}[TIME]
+    if WX != "clear":
+        top, low, sun_c, sun_e, el, bg = {
+            "day": ("#3f4d5e", "#8b98a3", "#cfdcea", 1.3, 55, .75),
+            "sunset": ("#3a3a50", "#a07f78", "#e0b090", 1.4, 20, .7),
+            "night": ("#0b1120", "#33435c", "#a9c0ff", 1.3, 45, .9)}[TIME]
+        if STORM:
+            top, low, sun_e, bg = {"night": ("#070b16", "#24324a", 1.0, .85)}.get(TIME, ("#263241", "#6b7b8a", 1.2, .95))
     w = scene.world = bpy.data.worlds.new("w")
     w.use_nodes = True
     n, l = w.node_tree.nodes, w.node_tree.links
@@ -374,29 +525,34 @@ def build_world():
     r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = rgb(low), rgb(top)
     r.color_ramp.elements[1].position = .55
     b.inputs[1].default_value = bg * (.35 if SETTING == "room" else 1)
+    SKY.update(node=b.inputs[1], base=b.inputs[1].default_value)
     for x, y in ((c.outputs["Generated"], s.inputs[0]), (s.outputs[2], r.inputs[0]), (r.outputs[0], b.inputs[0]), (b.outputs[0], out.inputs[0])):
         l.new(x, y)
     if SETTING == "room":
         room()
         return
     d = bpy.data.lights.new("sun", "SUN")
-    d.energy, d.color, d.angle = sun_e, rgb(sun_c)[:3], .04
+    d.energy, d.color, d.angle = sun_e, rgb(sun_c)[:3], .04 if WX == "clear" else .5
+    SKY.update(sun=d, sun_base=sun_e)
     o = bpy.data.objects.new("sun", d)
     scene.collection.objects.link(o)
     o.rotation_euler = (math.radians(90 - el), 0, math.radians(-38))
-    if TIME == "night":
+    if TIME == "night" and WX == "clear":
         ball(mat("#f5f0dc", emit=3), 2.6, (-22, 60, 27))
         for _ in range(140):
             a, e = rnd.uniform(.3, 2.85), rnd.uniform(.12, 1.1)
             ball(mat("#ffffff", emit=6), rnd.uniform(.05, .13), (80 * math.cos(a) * math.cos(e), 80 * math.sin(a) * math.cos(e), 80 * math.sin(e)), seg=6)
-    col = {"meadow": "#6fae4a", "forest": "#56893f", "desert": "#dfb273", "snow": "#eef4f8", "village": "#7dab55", "shore": "#ecd6a2"}[SETTING]
-    N, R = 120, 60
-    vs = [((i / N - .5) * 2 * R, (j / N - .5) * 2 * R) for j in range(N + 1) for i in range(N + 1)]
+    col = {"meadow": "#6fae4a", "forest": "#56893f", "desert": "#dfb273", "snow": "#eef4f8", "village": "#7dab55", "shore": "#ecd6a2", "river": "#6fa04c"}[SETTING]
+    N, R = 180, 60
+    warp = lambda k: (lambda v: (abs(v) * .22 + abs(v) ** 3 * .78) * math.copysign(R, v))((k / N - .5) * 2)   # fine near the stage
+    vs = [(warp(i), warp(j)) for j in range(N + 1) for i in range(N + 1)]
     me = bpy.data.meshes.new("ground")
     me.from_pydata([(x, y, height(x, y)) for x, y in vs], [], [(j * (N + 1) + i, j * (N + 1) + i + 1, (j + 1) * (N + 1) + i + 1, (j + 1) * (N + 1) + i) for j in range(N) for i in range(N)])
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     me.materials.append(mat(col, .95, vary=.05 if SETTING == "snow" else .18))
     scene.collection.objects.link(bpy.data.objects.new("ground", me))
+    if SETTING == "river":
+        water()
     if SETTING == "shore":
         box(mat("#2d8fb0", .08), (160, 110, .02), (0, 61, -.35), None, 0)
     far = {"desert": "#c78f5a", "snow": "#c9d8e6", "shore": "#6f93a8"}.get(SETTING, "#6e93a0")
@@ -410,26 +566,79 @@ def build_world():
             g.location.z = rnd.uniform(12, 19)
     kinds = {"meadow": (["tree", "bush", "flower", "flower", "rock"], 46), "forest": (["tree", "pine", "pine", "bush"], 75),
              "desert": (["rock", "rock", "palm"], 20), "snow": (["pine", "pine", "rock"], 40), "village": (["tree", "bush", "flower"], 30),
-             "shore": (["palm", "rock"], 12)}[SETTING]
-    used = [p["at"] for p in S.get("props", [])]
+             "shore": (["palm", "rock"], 12), "river": (["tree", "tree", "bush", "flower", "rock"], 44)}[SETTING]
+    used, own, wr = [], [p["at"] for p in S.get("props", []) if "bridge" not in p["type"]], random.Random(WORLD)
     n = tries = 0
     while n < kinds[1] and tries < 2000:      # scenery stays off the stage and out of the camera's path
         tries += 1
-        x, y, k = rnd.uniform(-24, 24), rnd.uniform(-3, 30), rnd.choice(kinds[0])
+        x, y, k = wr.uniform(-24, 24), wr.uniform(-3, 30), wr.choice(kinds[0])
         if k == "flower":
-            x, y = rnd.uniform(-7, 7), rnd.uniform(1, 9)
+            x, y = wr.uniform(-7, 7), wr.uniform(1, 9)
+        size, turn = wr.uniform(.85, 1.5), wr.uniform(0, 360)
+        if SETTING == "river" and abs(x - bend(y)) < 4.4:
+            continue
+        if k == "flower":
+            pass
         elif y < 5 and abs(x) < 7.5 or SETTING == "shore" and y > 4:
             continue
         if any(math.hypot(x - a, y - b) < 2.2 for a, b in used):
             continue
         if k != "flower":
             used.append((x, y))
-        add_prop({"type": k, "at": [x, y], "scale": rnd.uniform(.85, 1.5), "turn": rnd.uniform(0, 360)})
         n += 1
+        if all(math.hypot(x - a, y - b) > 1.8 for a, b in own):
+            add_prop({"type": k, "at": [x, y], "scale": size, "turn": turn})
     if SETTING == "village":
         for x, y, t in ((-7, 7, 25), (-1.5, 10, 0), (5.5, 8, -20), (11, 13, -30), (-12, 14, 30)):
             if all(math.hypot(x - a, y - b) > 3 for a, b in [p["at"] for p in S.get("props", [])]):
                 add_prop({"type": "house", "at": [x, y], "turn": t})
+
+
+SKY = {}
+
+
+def water():
+    m = mat("#3f7f8c" if WX == "clear" else "#3d5a62", .12)
+    nt = m.node_tree
+    c, mp, n, bp = (nt.nodes.new("ShaderNode" + k) for k in ("NewGeometry", "Mapping", "TexNoise", "Bump"))
+    mp.inputs["Scale"].default_value = (1.5, .55, 1)
+    n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 1.5, 5
+    bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = (.9, .35) if STORM else (.45, .12)
+    for a, b in ((c.outputs["Position"], mp.inputs["Vector"]), (mp.outputs[0], n.inputs["Vector"]), (n.outputs[0], bp.inputs["Height"]),
+                 (bp.outputs[0], nt.nodes["Principled BSDF"].inputs["Normal"])):
+        nt.links.new(a, b)
+    box(m, (15, 110, .02), (0, 25, WATER), None, 0)
+    SKY["flow"] = mp.inputs["Location"]
+
+
+def make_rain():
+    r = random.Random("rain")
+    n = 1500 if STORM else 800
+    drops = [(r.uniform(-7, 7), r.uniform(-13, 9), r.uniform(0, 9)) for _ in range(n)]
+    me = bpy.data.meshes.new("rain")
+    me.from_pydata([(0, 0, 0)] * (n * 3), [], [(i * 3, i * 3 + 1, i * 3 + 2) for i in range(n)])
+    me.materials.append(mat("#c4d3e0", .5, emit=.35))
+    o = bpy.data.objects.new("rain", me)
+    scene.collection.objects.link(o)
+    SKY.update(rain=me, drops=drops)
+
+
+def animate_world(t):
+    if "flow" in SKY:
+        SKY["flow"].default_value[1] = t * (1.5 if STORM else .45)
+    if "rain" in SKY:
+        slant, co = .28 if STORM else .06, []
+        for x, y, z in SKY["drops"]:
+            z = (z - t * 13) % 9 - .5
+            x += slant * z
+            if (Vector((x, y, z)) - camera.location).length < 4:   # too close to the lens
+                z = -9
+            co += (x, y, z, x + .011, y, z, x + slant * .42, y, z + .42)
+        SKY["rain"].vertices.foreach_set("co", co)
+        SKY["rain"].update()
+    if STORM and "sun" in SKY:
+        f = max([math.exp(-(t - k) * 7) * (.6 + .4 * math.cos((t - k) * 60)) for k in FLASH if t >= k] or [0])
+        SKY["sun"].energy, SKY["node"].default_value = SKY["sun_base"] + f * 7, SKY["base"] * (1 + f * 2.2)
 
 
 def room():
@@ -456,7 +665,11 @@ def room():
 
 ease = lambda u: u * u * (3 - 2 * u)
 DUR = A["frames"] / A["fps"]
-cast = []
+cast, FLASH = [], []
+_r, _t = random.Random("flash" + S["id"]), .9
+while _t < DUR - .4:           # same rule as worker.flashes, so thunder follows the light
+    FLASH.append(round(_t, 2))
+    _t += _r.uniform(2.6, 4.6)
 
 
 def place(c, t):
@@ -467,22 +680,29 @@ def place(c, t):
     u = 1 if not need else min(1, t / need)
     pos = Vector((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, 0))
     pos.z = height(pos.x, pos.y)
+    d = deck(pos.x, pos.y)
+    if d is not None:
+        pos.z = max(pos.z, d)
     moving = u < 1
     face = math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1]))) if moving else c.get("turn", 0)
     return pos, math.radians(face), moving
 
 
 def pose_all(t):
-    speech = A["lead"] < t < DUR - A["tail"]
     for i, (c, o) in enumerate(cast):
         pos, face, moving = place(c, t)
         act = c.get("action", "idle")
         if not moving and act in ("walk", "run"):
             act = "idle"
-        elif moving and act not in ("walk", "run", "jump"):
+        elif moving and act not in ("walk", "run", "jump", "hang"):
             act = "walk"
         o.root.location, o.root.rotation_euler.z = pos, face
-        o.pose(act, t, i * 1.7, speech and act == "talk")
+        talking = any(w == c["who"] and a < t < b for w, a, b in A["speech"])
+        if talking and act == "idle":
+            act = "talk"
+        elif act == "talk" and not talking and any(w == c["who"] for w, _, _ in A["speech"]):
+            act = "idle"
+        o.pose(act, t, i * 1.7, talking, c.get("mood", "neutral"))
     cam = S.get("camera", {})
     u, tgt = ease(min(1, t / DUR)), cam.get("target")
     if isinstance(tgt, list):
@@ -493,12 +713,12 @@ def pose_all(t):
         f = sum(ps, Vector()) / len(ps)
         top = max([o.h * (1.0 if isinstance(o, Person) else 1.1) for _, o in who] or [1.6])
         spread = max([(p - f).length for p in ps])
-    d, z = {"close": (2.3, .86), "medium": (4.6, .62), "wide": (8.5, 1.15)}[cam.get("shot", "medium")]
+    d, z = {"close": (2.3, .86), "medium": (4.6, .62), "wide": (8.5, 1.15), "epic": (13.5, .9)}[cam.get("shot", "medium")]
     if not isinstance(tgt, list):
-        d = max(d, d * .55 + spread * 2.3) * (max(.7, top / 1.6) if cam.get("shot") != "wide" else 1)
+        d = max(d, d * .55 + spread * 2.3) * (max(.7, top / 1.6) if cam.get("shot") not in ("wide", "epic") else 1)
     if A["h"] > A["w"]:
         d *= 1.35
-    mv, az, up = cam.get("move", "push"), math.radians(cam.get("angle", 0)), {"close": .12, "medium": .55, "wide": 1.0}[cam.get("shot", "medium")]
+    mv, az, up = cam.get("move", "push"), math.radians(cam.get("angle", 0)), {"close": .12, "medium": .55, "wide": 1.0, "epic": 3.4}[cam.get("shot", "medium")]
     if mv == "push":
         d *= 1.12 - .24 * u
     elif mv == "pull":
@@ -513,9 +733,12 @@ def pose_all(t):
     p = aim + Vector((math.sin(az) * d, -math.cos(az) * d, up))
     if SETTING == "room":
         p.x, p.y = max(-5.6, min(5.6, p.x)), max(-9, min(4.2, p.y))
-    p.z = max(p.z, height(p.x, p.y) + .35)
+    p.z = max(p.z, height(p.x, p.y) + .35, WATER + .5 if SETTING == "river" else -9)
+    if STORM:
+        p += Vector((math.sin(t * 7.3), math.sin(t * 5.1 + 1), math.sin(t * 9.7 + 2))) * .018
     camera.location = p
     camera.rotation_euler = (aim - p).to_track_quat("-Z", "Y").to_euler()
+    animate_world(t)
 
 
 def gpu():
@@ -541,6 +764,10 @@ for p in S.get("props", []):
 for c in S.get("cast", []):
     spec = SB["characters"][c["who"]]
     cast.append((c, (Animal if spec.get("type") == "animal" else Person)(spec)))
+    if c.get("carry") and spec.get("type") != "animal":
+        cast[-1][1].carry(c["carry"])
+if WX != "clear" and SETTING != "room":
+    make_rain()
 cd = bpy.data.cameras.new("cam")
 camera = bpy.data.objects.new("cam", cd)
 scene.collection.objects.link(camera)

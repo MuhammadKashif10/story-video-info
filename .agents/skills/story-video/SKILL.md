@@ -28,6 +28,11 @@ scenes are stored in Drive and are not made twice. After two failures with the s
 stop and show the user the error and the last lines of `worker.log` from the job folder.
 **If asked to cancel:** `python3 pipeline/story.py stop JOB`.
 
+# Series parts
+
+When the user says "make part N", skip steps 1-2 and use `episodes/partNN.json` as the storyboard file
+in every command. The job name for `wait` and `stop` is the `job` value in that file.
+
 # Storyboard format
 
 See `examples/lantern.json` for a complete one.
@@ -39,15 +44,22 @@ See `examples/lantern.json` for a complete one.
   child 1.2, dog 0.7); `color` clothes or fur; `hair`; `skin`. People also take
   `outfit: "dress"`, `hair_style: "long"`, `beard: true`, `hat: "#rrggbb"`, `trousers`.
   Colors are always `#rrggbb`.
-- **scenes**: `id` (a-z0-9), `narration`, `setting` (`meadow forest desert snow village
-  shore room`), `time` (`day sunset night`), `cast`, `props`, `camera`. A scene may set its
+- **scenes**: `id` (a-z0-9), `narration` or `lines`, `setting` (`meadow forest desert snow village
+  shore room river`), `time` (`day sunset night`), `cast`, `props`, `camera`. A scene may set its
   own `voice_id`.
-- **cast**: `who`, `action` (`idle walk run talk wave jump sit`), `from` [x, y], optional
+- **lines**: a list of `{"who": "narrator" or a character, "text": ...}`, optional `pause` seconds
+  before it. Emotion tags such as `[angry]`, `[whispers]`, `[laughs]`, `[crying]` go inside the text.
+  Voices come from the top-level `voices` map (`narrator` plus one entry per character).
+- **weather**: `clear rain storm`. **place**: scenes with the same place keep the same background.
+- `series`: path of a shared file with characters, voices and defaults.
+- **cast**: `who`, `action` (`idle walk run talk wave jump sit angry cheer build
+  reach hang`), `mood` (`neutral happy angry sad scared`), `carry` (`stone plank`), `from` [x, y], optional
   `to` [x, y], `turn` in degrees (0 faces the camera, positive turns to the right).
 - **props**: `type` (`tree pine palm bush rock flower house fence campfire lamp well table
-  chair chest boat cloud glb`), `at` [x, y], optional `scale`, `turn`. For `glb`, `file` is
-  a model in `assets/`.
-- **camera**: `shot` (`wide medium close`), `move` (`static push pull orbit pan crane`),
+  chair chest boat cloud glb wood_bridge stone_bridge stone_pile plank_pile`), `at` [x, y], optional `scale`, `turn`. For `glb`, `file` is
+  a model in `assets/`. Bridges only fit the `river` setting at x 0: `progress` 0-1 is how much is built,
+  `broken` snaps the wooden one, `filled` closes the stone one with planks. Banks start at x -3.2 and 3.2.
+- **camera**: `shot` (`epic wide medium close`), `move` (`static push pull orbit pan crane`),
   optional `target` (a cast name or [x, y]) and `angle` in degrees.
 
 **Space:** metres. x is left/right, y is away from the camera, [0, 0] is centre stage.

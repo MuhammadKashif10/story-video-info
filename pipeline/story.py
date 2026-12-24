@@ -22,12 +22,16 @@ UNITS_PER_HOUR = {"T4": 1.15, "L4": 1.94}
 QUALITY = {  # short side px, fps, samples, assumed seconds/frame until calibrated
     "stills": (720, 0, 48, 3.0), "preview": (360, 12, 16, 0.6), "final": (1080, 24, 64, 3.0)}
 AUTO_LIMIT = float(os.environ.get("AUTO_APPROVE_UNITS", "1"))
-SETTINGS = {"meadow", "forest", "desert", "snow", "village", "shore", "room"}
+SETTINGS = {"meadow", "forest", "desert", "snow", "village", "shore", "room", "river"}
+WEATHER = {"clear", "rain", "storm"}
+MOODS = {"neutral", "happy", "angry", "sad", "scared"}
 TIMES = {"day", "sunset", "night"}
 PROPS = {"tree", "pine", "palm", "bush", "rock", "flower", "house", "fence", "campfire", "lamp", "well",
-         "table", "chair", "chest", "boat", "cloud", "glb"}
-ACTIONS = {"idle", "walk", "run", "talk", "wave", "jump", "sit"}
-SHOTS, MOVES = {"wide", "medium", "close"}, {"static", "push", "pull", "orbit", "pan", "crane"}
+         "table", "chair", "chest", "boat", "cloud", "glb",
+         "wood_bridge", "stone_bridge", "stone_pile", "plank_pile"}
+ACTIONS = {"idle", "walk", "run", "talk", "wave", "jump", "sit", "angry", "cheer", "build",
+           "reach", "hang"}
+SHOTS, MOVES = {"epic", "wide", "medium", "close"}, {"static", "push", "pull", "orbit", "pan", "crane"}
 
 
 def die(msg, code=1):
@@ -44,12 +48,26 @@ def load(path):
         sb = json.loads(Path(path).read_text("utf-8"))
     except (OSError, ValueError) as e:
         die(f"cannot read {path}: {e}")
+    if sb.get("series"):      # shared cast, voices and defaults live in one file for all parts
+        try:
+            sb = {**json.loads((REPO / sb["series"]).read_text("utf-8")), **sb}
+        except (OSError, ValueError) as e:
+            die(f"cannot read series file: {e}")
+    sb["voices"] = dict(sb.get("voices", {}))
+    default_voice = sb.get("voice_id") or sb["voices"].get("narrator") or os.environ.get("DEFAULT_VOICE_ID")
+    if default_voice:
+        sb["voices"].setdefault("narrator", default_voice)
+    for s in sb.get("scenes", []):
+        if "lines" not in s:
+            s["lines"] = [{"who": "narrator", "text": s.get("narration", "")}]
+            if s.get("voice_id"):
+                s["lines"][0]["voice_id"] = s["voice_id"]
     errs = []
     need = lambda c, m: None if c else errs.append(m)
     num2 = lambda p: isinstance(p, list) and len(p) == 2 and all(isinstance(v, (int, float)) for v in p)
     need(re.fullmatch(r"[a-z][a-z0-9-]{1,38}[a-z0-9]", sb.get("job", "")), "job: lowercase letters, digits, hyphens; 3-40 chars")
     need(sb.get("title"), "title is missing")
-    need(sb.get("voice_id"), "voice_id is missing")
+    need(default_voice, "no narrator voice: set voices.narrator, voice_id or DEFAULT_VOICE_ID")
     need(sb.get("aspect", "16:9") in ("16:9", "9:16", "1:1"), "aspect must be 16:9, 9:16 or 1:1")
     chars, ids = sb.get("characters", {}), set()
     for name, c in chars.items():
@@ -61,13 +79,18 @@ def load(path):
         w = f"scene {s.get('id', i + 1)}"
         need(re.fullmatch(r"[a-z0-9]{1,12}", str(s.get("id", ""))) and s.get("id") not in ids, f"{w}: id must be unique, a-z0-9")
         ids.add(s.get("id"))
-        n = str(s.get("narration", "")).strip()
-        need(0 < len(n) <= 2500, f"{w}: narration must be 1-2500 characters")
+        need(s["lines"], f"{w}: lines is empty")
+        for ln in s["lines"]:
+            n = str(ln.get("text", "")).strip()
+            need(0 < len(n) <= 2500, f"{w}: every line needs text of 1-2500 characters")
+            need(ln.get("who") == "narrator" or ln.get("who") in chars, f"{w}: speaker {ln.get('who')!r} is not in characters")
+        need(s.get("weather", "clear") in WEATHER, f"{w}: weather must be one of {sorted(WEATHER)}")
         need(s.get("setting") in SETTINGS, f"{w}: setting must be one of {sorted(SETTINGS)}")
         need(s.get("time", "day") in TIMES, f"{w}: time must be one of {sorted(TIMES)}")
         for c in s.get("cast", []):
             need(c.get("who") in chars, f"{w}: cast member {c.get('who')!r} is not in characters")
             need(c.get("action", "idle") in ACTIONS, f"{w}: action must be one of {sorted(ACTIONS)}")
+            need(c.get("mood", "neutral") in MOODS, f"{w}: mood must be one of {sorted(MOODS)}")
             need(num2(c.get("from", [0, 0])) and num2(c.get("to", [0, 0])), f"{w}: from/to must be [x, y]")
         for p in s.get("props", []):
             need(p.get("type") in PROPS, f"{w}: prop type must be one of {sorted(PROPS)}")
@@ -101,37 +124,37 @@ def eleven(method, path, body=None):
 
 
 def make_voice(sb, jobdir):
+    """One clip per spoken line. Returns scene id -> lines with timing inside the scene."""
     adir = gapi.ensure_folder("audio", jobdir)
     model = sb.get("model_id", "eleven_v4")
-    out, chars, scenes = {}, 0, sb["scenes"]
-    for i, s in enumerate(scenes):
-        body = {"text": s["narration"].strip(), "model_id": model}
-        if sb.get("language_code"):
-            body["language_code"] = sb["language_code"]
-        if sb.get("voice_settings"):
-            body["voice_settings"] = sb["voice_settings"]
-        if model != "eleven_v3":   # neighbouring lines keep the tone continuous
-            if i:
-                body["previous_text"] = scenes[i - 1]["narration"][-300:]
-            if i + 1 < len(scenes):
-                body["next_text"] = scenes[i + 1]["narration"][:300]
-        voice = s.get("voice_id", sb["voice_id"])
-        key = hashlib.sha256(json.dumps([voice, body], sort_keys=True).encode()).hexdigest()[:12]
-        base = f"{s['id']}-{key}"
-        meta = gapi.read_json(base + ".json", adir)
-        if not meta:
-            r = eleven("POST", f"/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128", body)
-            mp3 = base64.b64decode(r["audio_base64"])
-            f = gapi.upload(mp3, base + ".mp3", adir, "audio/mpeg")
-            meta = {"file_id": f["id"], "seconds": round(len(mp3) * 8 / 128000, 3), "alignment": r.get("alignment")}
-            gapi.write_json(meta, base + ".json", adir)   # written last: marks the clip complete
-            chars += len(body["text"])
-            print(f"  {s['id']}: {meta['seconds']:.1f}s (new)")
-        else:
-            print(f"  {s['id']}: {meta['seconds']:.1f}s (cached)")
-        out[s["id"]] = dict(meta, key=key)
-    total = sum(v["seconds"] for v in out.values())
-    print(f"Narration: {total:.0f}s in {len(out)} scenes; {chars} new characters sent to ElevenLabs.")
+    out, chars = {}, 0
+    for s in sb["scenes"]:
+        t, lines = 0.0, []
+        for i, ln in enumerate(s["lines"]):
+            body = {"text": ln["text"].strip(), "model_id": model}
+            for k in ("language_code", "voice_settings"):
+                if ln.get(k) or sb.get(k):
+                    body[k] = ln.get(k) or sb[k]
+            who = ln["who"]
+            voice = ln.get("voice_id") or sb["voices"].get(who) or sb["voices"]["narrator"]
+            key = hashlib.sha256(json.dumps([voice, body], sort_keys=True).encode()).hexdigest()[:12]
+            base = f"{s['id']}-{i + 1}-{key}"
+            meta, new = gapi.read_json(base + ".json", adir), False
+            if not meta:
+                new = True
+                r = eleven("POST", f"/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128", body)
+                mp3 = base64.b64decode(r["audio_base64"])
+                f = gapi.upload(mp3, base + ".mp3", adir, "audio/mpeg")
+                meta = {"file_id": f["id"], "seconds": round(len(mp3) * 8 / 128000, 3), "alignment": r.get("alignment")}
+                gapi.write_json(meta, base + ".json", adir)   # written last: marks the clip complete
+                chars += len(body["text"])
+            t += (float(ln.get("pause", .3)) if i else 0)
+            lines.append(dict(meta, who=who, pause=float(ln.get("pause", .3)) if i else 0))
+            t += meta["seconds"]
+            print(f"  {s['id']} line {i + 1} ({who}): {meta['seconds']:.1f}s ({'new' if new else 'cached'})")
+        out[s["id"]] = {"lines": lines, "seconds": t}
+    total = sum(v["seconds"] + 1.0 for v in out.values())
+    print(f"Video length: about {total:.0f}s in {len(out)} scenes; {chars} new characters sent to ElevenLabs.")
     return out
 
 

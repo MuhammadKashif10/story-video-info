@@ -1,0 +1,16 @@
+{
+  "title": "دو پُل",
+  "aspect": "9:16",
+  "model_id": "eleven_v4",
+  "language_code": "ur",
+  "voices": {
+    "narrator": "GnmcdQ5D9NktfEwK2h3j",
+    "saleem": "2pg8v7TIQjDTP7apefCe",
+    "yusuf": "loam69dWMuO02Rk0RG3L"
+  },
+  "characters": {
+    "saleem": {"type": "person", "height": 1.62, "color": "#b5382e", "outfit": "dress", "trousers": "#e9dfcb", "hair": "#1d1512", "skin": "#b98258", "moustache": true},
+    "yusuf": {"type": "person", "height": 1.72, "color": "#4b6a86", "outfit": "dress", "trousers": "#d9d4c6", "hair": "#2a211c", "skin": "#a97450", "beard": true, "turban": "#e6dcc4"},
+    "stranger": {"type": "person", "height": 1.75, "color": "#15161b", "outfit": "dress", "trousers": "#101114", "hair": "#0d0d10", "skin": "#3a2c25", "turban": "#17181e"}
+  }
+}

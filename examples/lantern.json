@@ -1,7 +1,6 @@
 {
   "job": "lantern-demo",
   "title": "Amina and the Lantern",
-  "voice_id": "REPLACE_WITH_VOICE_ID",
   "model_id": "eleven_v4",
   "aspect": "16:9",
   "characters": {
