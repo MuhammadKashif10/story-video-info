@@ -1,0 +1,354 @@
+{
+ "series": "series/do-pul.json",
+ "job": "do-pul-02",
+ "scenes": [
+  {
+   "id": "s01",
+   "setting": "river",
+   "place": "main",
+   "time": "day",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "[low, suspenseful voice] اگلی صبح... سلیم نے شہر سے سب سے سستی لکڑی منگوا لی۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "saleem",
+     "from": [
+      3.5,
+      -0.1
+     ],
+     "action": "build",
+     "turn": -70,
+     "mood": "happy"
+    },
+    {
+     "who": "yusuf",
+     "from": [
+      -3.8,
+      3
+     ],
+     "action": "idle",
+     "turn": 60,
+     "mood": "neutral"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "wood_bridge",
+     "at": [
+      0,
+      0
+     ],
+     "progress": 0.18
+    }
+   ],
+   "camera": {
+    "shot": "wide",
+    "move": "push",
+    "target": [
+     2.6,
+     0.5
+    ],
+    "angle": 0
+   }
+  },
+  {
+   "id": "s02",
+   "setting": "river",
+   "place": "main",
+   "time": "day",
+   "lines": [
+    {
+     "who": "saleem",
+     "text": "[excited] [shouting] جلدی کرو! مضبوطی بعد میں دیکھیں گے!"
+    }
+   ],
+   "cast": [
+    {
+     "who": "saleem",
+     "from": [
+      3.5,
+      0
+     ],
+     "action": "angry",
+     "turn": -20,
+     "mood": "happy"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "wood_bridge",
+     "at": [
+      0,
+      0
+     ],
+     "progress": 0.25
+    }
+   ],
+   "camera": {
+    "shot": "medium",
+    "move": "push",
+    "target": "saleem",
+    "angle": -10
+   }
+  },
+  {
+   "id": "s03",
+   "setting": "river",
+   "place": "main",
+   "time": "sunset",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "اور یوسف نے پورا دن لگا کر... صرف ایک پتھر رکھا۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "yusuf",
+     "from": [
+      -4.9,
+      3
+     ],
+     "action": "walk",
+     "turn": 70,
+     "mood": "neutral",
+     "to": [
+      -3.7,
+      3
+     ],
+     "carry": "stone"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.1
+    }
+   ],
+   "camera": {
+    "shot": "medium",
+    "move": "push",
+    "target": "yusuf",
+    "angle": 12
+   }
+  },
+  {
+   "id": "s04",
+   "setting": "river",
+   "place": "main",
+   "time": "sunset",
+   "lines": [
+    {
+     "who": "saleem",
+     "text": "[laughs] ایک دن... ایک پتھر؟ تب تک تو میں بوڑھا ہو جاؤں گا!"
+    }
+   ],
+   "cast": [
+    {
+     "who": "saleem",
+     "from": [
+      3.4,
+      0
+     ],
+     "action": "talk",
+     "turn": -30,
+     "mood": "happy"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "wood_bridge",
+     "at": [
+      0,
+      0
+     ],
+     "progress": 0.35
+    }
+   ],
+   "camera": {
+    "shot": "close",
+    "move": "orbit",
+    "target": "saleem",
+    "angle": -8
+   }
+  },
+  {
+   "id": "s05",
+   "setting": "river",
+   "place": "main",
+   "time": "sunset",
+   "lines": [
+    {
+     "who": "yusuf",
+     "text": "[low, serious voice] دریا کو جلدی نہیں ہوتی، سلیم... وہ انتظار کرتا ہے۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "yusuf",
+     "from": [
+      -3.6,
+      3
+     ],
+     "action": "idle",
+     "turn": 25,
+     "mood": "angry"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.1
+    }
+   ],
+   "camera": {
+    "shot": "close",
+    "move": "push",
+    "target": "yusuf",
+    "angle": 10
+   }
+  },
+  {
+   "id": "s06",
+   "setting": "river",
+   "place": "main",
+   "time": "day",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "[whispers] مگر جب صبح ہوئی... تو وہ ایک پتھر بھی غائب تھا۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "yusuf",
+     "from": [
+      -3.7,
+      3
+     ],
+     "action": "idle",
+     "turn": 35,
+     "mood": "scared"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "wood_bridge",
+     "at": [
+      0,
+      0
+     ],
+     "progress": 0.35
+    }
+   ],
+   "camera": {
+    "shot": "medium",
+    "move": "pull",
+    "target": "yusuf",
+    "angle": 10
+   }
+  }
+ ]
+}

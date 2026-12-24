@@ -1,0 +1,379 @@
+{
+ "series": "series/do-pul.json",
+ "job": "do-pul-03",
+ "scenes": [
+  {
+   "id": "s01",
+   "setting": "river",
+   "place": "main",
+   "time": "day",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "[low, suspenseful voice] سلیم کا پُل آدھا بن چکا تھا... اور یوسف کا؟ صرف تین پتھر۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "saleem",
+     "from": [
+      1.6,
+      0
+     ],
+     "action": "build",
+     "turn": -80,
+     "mood": "happy"
+    },
+    {
+     "who": "yusuf",
+     "from": [
+      -3.8,
+      3
+     ],
+     "action": "build",
+     "turn": 80,
+     "mood": "neutral"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "wood_bridge",
+     "at": [
+      0,
+      0
+     ],
+     "progress": 0.5
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.22
+    }
+   ],
+   "camera": {
+    "shot": "epic",
+    "move": "push",
+    "target": [
+     0,
+     1.5
+    ],
+    "angle": 0
+   }
+  },
+  {
+   "id": "s02",
+   "setting": "river",
+   "place": "main",
+   "time": "day",
+   "lines": [
+    {
+     "who": "villager",
+     "text": "[laughs] [sarcastic] یوسف میاں! یہ پُل تو تمہارے پوتے استعمال کریں گے!"
+    }
+   ],
+   "cast": [
+    {
+     "who": "villager",
+     "from": [
+      -4.2,
+      1.6
+     ],
+     "action": "talk",
+     "turn": 25,
+     "mood": "happy"
+    },
+    {
+     "who": "yusuf",
+     "from": [
+      -3.4,
+      3.2
+     ],
+     "action": "idle",
+     "turn": -20,
+     "mood": "sad"
+    }
+   ],
+   "props": [
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.22
+    }
+   ],
+   "camera": {
+    "shot": "medium",
+    "move": "push",
+    "target": "villager",
+    "angle": 8
+   }
+  },
+  {
+   "id": "s03",
+   "setting": "river",
+   "place": "main",
+   "time": "day",
+   "lines": [
+    {
+     "who": "yusuf",
+     "text": "[low, serious voice] ہاں... اور اُن کے پوتے بھی۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "yusuf",
+     "from": [
+      -3.7,
+      3
+     ],
+     "action": "idle",
+     "turn": 20,
+     "mood": "angry"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.22
+    }
+   ],
+   "camera": {
+    "shot": "close",
+    "move": "push",
+    "target": "yusuf",
+    "angle": 10
+   }
+  },
+  {
+   "id": "s04",
+   "setting": "river",
+   "place": "main",
+   "time": "night",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "[whispers] اُس رات یوسف جاگتا رہا۔ اور پھر... قدموں کی آواز آئی۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "stranger",
+     "from": [
+      -4.4,
+      2.2
+     ],
+     "action": "walk",
+     "turn": 0,
+     "mood": "angry",
+     "to": [
+      -6.2,
+      0.6
+     ],
+     "carry": "stone"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.15
+    },
+    {
+     "type": "lamp",
+     "at": [
+      -5.4,
+      3.4
+     ]
+    }
+   ],
+   "camera": {
+    "shot": "medium",
+    "move": "pull",
+    "target": "stranger",
+    "angle": 8
+   }
+  },
+  {
+   "id": "s05",
+   "setting": "river",
+   "place": "main",
+   "time": "night",
+   "lines": [
+    {
+     "who": "yusuf",
+     "text": "[angry] [shouting] رُک جاؤ! کون ہے وہاں؟"
+    }
+   ],
+   "cast": [
+    {
+     "who": "yusuf",
+     "from": [
+      -3.8,
+      2.4
+     ],
+     "action": "angry",
+     "turn": -25,
+     "mood": "angry"
+    }
+   ],
+   "props": [
+    {
+     "type": "stone_pile",
+     "at": [
+      -4.8,
+      1.2
+     ]
+    },
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.15
+    },
+    {
+     "type": "lamp",
+     "at": [
+      -5.4,
+      3.4
+     ]
+    }
+   ],
+   "camera": {
+    "shot": "medium",
+    "move": "push",
+    "target": "yusuf",
+    "angle": 10
+   }
+  },
+  {
+   "id": "s06",
+   "setting": "river",
+   "place": "main",
+   "time": "night",
+   "lines": [
+    {
+     "who": "stranger",
+     "text": "[whispers] میں تمہارے پتھر چُرا نہیں رہا، یوسف... میں تمہیں بچا رہا ہوں۔"
+    }
+   ],
+   "cast": [
+    {
+     "who": "stranger",
+     "from": [
+      -4.6,
+      1.8
+     ],
+     "action": "idle",
+     "turn": 15,
+     "mood": "angry"
+    }
+   ],
+   "props": [
+    {
+     "type": "plank_pile",
+     "at": [
+      4.6,
+      2.2
+     ],
+     "turn": 25
+    },
+    {
+     "type": "stone_bridge",
+     "at": [
+      0,
+      3
+     ],
+     "progress": 0.15
+    },
+    {
+     "type": "lamp",
+     "at": [
+      -5.6,
+      2.6
+     ]
+    }
+   ],
+   "camera": {
+    "shot": "close",
+    "move": "push",
+    "target": "stranger",
+    "angle": 8
+   }
+  }
+ ]
+}
