@@ -1,0 +1,29 @@
+{
+  "job": "lantern-demo",
+  "title": "Amina and the Lantern",
+  "voice_id": "REPLACE_WITH_VOICE_ID",
+  "model_id": "eleven_multilingual_v2",
+  "aspect": "16:9",
+  "characters": {
+    "amina": {"type": "person", "height": 1.25, "color": "#d8483f", "outfit": "dress", "hair": "#2b1d16", "hair_style": "long", "skin": "#c98f68"},
+    "baba": {"type": "person", "height": 1.65, "color": "#3f7f78", "hair": "#d9d6cf", "beard": true, "hat": "#f0e6d2", "skin": "#b97f5a"},
+    "moti": {"type": "animal", "height": 0.7, "color": "#d69a55", "hair": "#6b4426"}
+  },
+  "scenes": [
+    {"id": "s01", "narration": "In a small village at the edge of the hills lived a girl named Amina, and her loyal dog, Moti.",
+     "setting": "village", "time": "day",
+     "cast": [{"who": "amina", "from": [-3, 0], "to": [0, 0], "action": "walk"}, {"who": "moti", "from": [-4.2, 0.4], "to": [1.1, 0.3], "action": "walk", "turn": -20}],
+     "props": [{"type": "well", "at": [3, 2.5]}],
+     "camera": {"shot": "wide", "move": "push"}},
+    {"id": "s02", "narration": "One evening, her grandfather gave her an old lantern. Keep it lit, he said, and you will never be lost.",
+     "setting": "room", "time": "night",
+     "cast": [{"who": "baba", "from": [-0.7, 0.3], "action": "talk", "turn": 40}, {"who": "amina", "from": [0.7, 0.3], "action": "idle", "turn": -40}],
+     "props": [{"type": "table", "at": [-3, 3]}, {"type": "chair", "at": [3.4, 2.4], "turn": -30}],
+     "camera": {"shot": "medium", "move": "orbit"}},
+    {"id": "s03", "narration": "That night, deep in the forest, its small light led them both safely home.",
+     "setting": "forest", "time": "night",
+     "cast": [{"who": "amina", "from": [-0.6, 0], "action": "wave", "turn": 10}, {"who": "moti", "from": [0.7, -0.1], "action": "idle", "turn": -15}],
+     "props": [{"type": "campfire", "at": [2.2, 0.6]}, {"type": "lamp", "at": [-2.4, 1.2]}],
+     "camera": {"shot": "medium", "move": "pull"}}
+  ]
+}
