@@ -786,8 +786,7 @@ kind = gpu()
 print("render device:", kind or "CPU")
 if A["need_gpu"] and not kind:
     sys.exit("no GPU found, stopping instead of burning units on the CPU")
-if kind == "OPTIX":
-    cy.denoiser = "OPTIX"
+cy.denoising_use_gpu = bool(kind)      # Colab lacks the OptiX denoiser weights, so always use OpenImageDenoise
 try:
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
@@ -801,4 +800,11 @@ for i in ([A["frames"] // 2] if A["still"] else range(A["frames"])):
         continue
     pose_all(i / A["fps"])
     R.filepath = str(f)
-    bpy.ops.render.render(write_still=True)
+    try:
+        bpy.ops.render.render(write_still=True)
+    except RuntimeError as e:
+        if "denois" not in str(e).lower() or not cy.denoising_use_gpu:
+            raise
+        print("GPU denoiser unavailable, using the CPU for denoising")
+        cy.denoising_use_gpu = False
+        bpy.ops.render.render(write_still=True)
